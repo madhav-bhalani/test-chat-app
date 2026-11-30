@@ -15,6 +15,12 @@ export default () => ({
     password: process.env.REDIS_PASSWORD
   },
 
+  superAdminCredentials: {
+    email: process.env.SUPER_ADMIN_EMAIL,
+    password: process.env.SUPER_ADMIN_PASSWORD,
+    username: process.env.SUPER_ADMIN_USERNAME
+  },
+
   jwt: {
     secretKey: process.env.JWT_SECRET_KEY,
     expiresIn: process.env.JWT_EXPIRES_IN || '1d',

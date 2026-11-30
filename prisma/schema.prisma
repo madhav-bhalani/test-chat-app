@@ -4,8 +4,9 @@
 // Get a free hosted Postgres database in seconds: `npx create-db`
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -25,26 +26,57 @@ enum DevicePlatform {
 
 model User {
   id                       Int       @id @default(autoincrement())
+  roleId                   Int?
   username                 String
-  email                    String    @unique
+  email                    String
   password                 String?
   avatarId                 Int?
   passwordResetToken       String?
   passwordResetTokenExpiry DateTime?
   otpSecret                String?
   authProvider             AuthProvider @default(manual)
-  isActive                 Int       @default(1)
-  isEmailNotification      Int       @default(0)
-  isPushNotification       Int       @default(0)
+  isActive                 Boolean       @default(true)
+  isEmailNotification      Boolean       @default(false)
+  isPushNotification       Boolean       @default(false)
   
   createdAt DateTime  @default(now())
   updatedAt DateTime  @default(now()) @updatedAt
   deletedAt DateTime?
   
   // Relations
-  deviceInfos    DeviceInfo[]
+  role         Role?        @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  deviceInfos  DeviceInfo[]
+  createdRoles Role[]       @relation("RoleCreatedByUser")
+  updatedRoles Role[]       @relation("RoleUpdatedByUser")
 
+  @@index([roleId])
+  @@unique([username], where: raw("\"deletedAt\" IS NULL"), map: "users_username_active_unique")
+  @@unique([email], where: raw("\"deletedAt\" IS NULL"), map: "users_email_active_unique")
   @@map("users")
+}
+
+model Role {
+  id              Int       @id @default(autoincrement())
+  name            String
+  slug            String
+  isActive        Boolean   @default(true)
+  isDefault       Boolean   @default(false)
+  isBaseRole      Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+  deletedAt       DateTime?
+  createdByUserId Int?
+  updatedByUserId Int?
+
+  // Relations
+  users         User[] @relation
+  createdByUser User?  @relation("RoleCreatedByUser", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  updatedByUser User?  @relation("RoleUpdatedByUser", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdByUserId])
+  @@index([updatedByUserId])
+  @@unique([slug], where: raw("\"deletedAt\" IS NULL"), map: "roles_slug_active_unique")
+  @@map("roles")
 }
 
 model DeviceInfo {
