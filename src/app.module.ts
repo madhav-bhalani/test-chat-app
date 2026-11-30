@@ -3,7 +3,7 @@ import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ServeStaticModule } from '@nestjs/serve-static';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import configuration from './config/configuration.js';
 import { existsSync } from 'node:fs';
 import { ApiKeyMiddleware } from './libs/middlewares/api-key.middleware.js';
@@ -22,15 +22,18 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.
-    ObserveModule.forRoot({
-      appKey: process.env.OBSERVE_APP_KEY,
-      appSecret: process.env.OBSERVE_APP_SECRET,
-      serviceId: 'test-chat-app',
-      forwardLogs: true,
-      redaction: {
-        enabled: true,
-        keys: ['authorization', 'cookie', 'password', 'token', 'accessToken', 'refreshToken'],
-      },
+    ObserveModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        appKey: configService.getOrThrow<string>('observe.appKey'),
+        appSecret: configService.getOrThrow<string>('observe.appSecret'),
+        serviceId: 'test-chat-app',
+        forwardLogs: true,
+        redaction: {
+          enabled: true,
+          keys: ['authorization', 'cookie', 'password', 'token', 'accessToken', 'refreshToken'],
+        },
+      })
     }),
     ServeStaticModule.forRoot({
       rootPath: existsSync(join(import.meta.dirname, 'public'))
