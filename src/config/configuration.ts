@@ -9,6 +9,12 @@ export default () => ({
     url: process.env.DATABASE_URL,
   },
 
+  redis: {
+    host: process.env.REDIS_HOST,
+    port: process.env.REDIS_PORT,
+    password: process.env.REDIS_PASSWORD
+  },
+
   jwt: {
     secretKey: process.env.JWT_SECRET_KEY,
     expiresIn: process.env.JWT_EXPIRES_IN || '1d',
