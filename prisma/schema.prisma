@@ -33,9 +33,11 @@ model User {
   avatarId                 Int?
   passwordResetToken       String?
   passwordResetTokenExpiry DateTime?
-  otpSecret                String?
+  emailVerificationToken   String?
+  emailVerificationTokenExpiry DateTime?
   authProvider             AuthProvider @default(manual)
   isActive                 Boolean       @default(true)
+  isEmailVerified          Boolean       @default(false)
   isEmailNotification      Boolean       @default(false)
   isPushNotification       Boolean       @default(false)
   
@@ -50,6 +52,7 @@ model User {
   updatedRoles Role[]       @relation("RoleUpdatedByUser")
 
   @@index([roleId])
+  @@index([emailVerificationToken])
   @@unique([username], where: raw("\"deletedAt\" IS NULL"), map: "users_username_active_unique")
   @@unique([email], where: raw("\"deletedAt\" IS NULL"), map: "users_email_active_unique")
   @@map("users")
