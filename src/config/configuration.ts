@@ -21,6 +21,13 @@ export default () => ({
     username: process.env.SUPER_ADMIN_USERNAME
   },
 
+  smtp: {
+    host: process.env.SMTP_SERVER_HOST,
+    fromMail: process.env.FROM_MAIL,
+    mailPassword: process.env.MAIL_PASSWORD,
+    port: process.env.SMTP_PORT
+  },
+
   jwt: {
     secretKey: process.env.JWT_SECRET_KEY,
     expiresIn: process.env.JWT_EXPIRES_IN || '1d',
