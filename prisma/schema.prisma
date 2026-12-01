@@ -88,7 +88,7 @@ model DeviceInfo {
   deviceUniqueId String?        
   deviceModel    String?        
   os             String?
-  sessionId      String?        @unique 
+  sessionId      String         @unique 
   appVersion     String?        
   browserName    String?        
   browserVersion String?        
@@ -103,6 +103,5 @@ model DeviceInfo {
 
   @@index([userId])
   @@index([deviceUniqueId])
-  @@index([sessionId])
   @@map("devices_info")
 }

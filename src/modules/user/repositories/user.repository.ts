@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '../../../../generated/prisma/client.js';
-import { PrismaService } from '../../../../prisma/prisma.service.js';
+import { Prisma } from '../../../generated/prisma/client.js';
+import { PrismaService } from '@test-chat-app/prisma/prisma.service.js';
 
 @Injectable()
 export class UserRepository {
