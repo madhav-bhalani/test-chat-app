@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { MailModule as NestMailModule, SmtpTransport } from '@nestjs/mail';
+import { join } from 'node:path';
+import {
+  FileTemplateEngine,
+  MailModule as NestMailModule,
+  SmtpTransport,
+} from '@nestjs/mail';
 import { MailService } from './mail.service.js';
 
 @Module({
@@ -16,8 +21,11 @@ import { MailService } from './mail.service.js';
 
         return {
           transport: new SmtpTransport({
-            url: `smtps://${encodeURIComponent(fromMail)}:${encodeURIComponent(mailPassword)}@${host}:${port}`,
+            url: `smtp://${encodeURIComponent(fromMail)}:${encodeURIComponent(mailPassword)}@${host}:${port}`,
             pool: true,
+          }),
+          templates: new FileTemplateEngine({
+            dir: join(import.meta.dirname, 'templates'),
           }),
           from: fromMail,
         };

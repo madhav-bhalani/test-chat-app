@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { Mailer, type MailMessage, type MailTransportResult } from '@nestjs/mail';
+import { Mailer, type MailSendOptions, type MailSendResult } from '@nestjs/mail';
 
 @Injectable()
 export class MailService {
   constructor(private readonly mailer: Mailer) {}
 
-  async send(message: MailMessage): Promise<MailTransportResult> {
+  async send(message: MailSendOptions): Promise<MailSendResult> {
     return this.mailer.send(message);
   }
 }

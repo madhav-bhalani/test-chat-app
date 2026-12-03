@@ -52,13 +52,17 @@ export class UserRepository {
   }
 
   /** Retrieves one active user by a database-unique identifier. */
-  async findUnique(
-    args: Prisma.UserFindUniqueArgs,
+  async findUnique<T extends Prisma.UserFindUniqueArgs>(
+    args: T,
     tx?: Prisma.TransactionClient,
-  ) {
+  ): Promise<Prisma.UserGetPayload<T> | null> {
     const client = tx ?? this.prisma.client;
 
-    return client.user.findUnique(args);
+    const user = await client.user.findUnique(
+      args as Prisma.UserFindUniqueArgs,
+    );
+
+    return user as Prisma.UserGetPayload<T> | null;
   }
 
   async create(

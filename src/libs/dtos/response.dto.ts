@@ -77,7 +77,7 @@ export class ResponseHandler {
     );
   }
 
-  public static sendUnAuthorised(message: string): any {
+  public static sendUnAuthorised(message: string): never {
     throw new HttpException(
       {
         statusCode: HttpStatus.UNAUTHORIZED,
@@ -89,7 +89,7 @@ export class ResponseHandler {
     );
   }
 
-  public static sendForbidden(message: string): any {
+  public static sendForbidden(message: string): never {
     throw new HttpException(
       {
         statusCode: HttpStatus.FORBIDDEN,
@@ -170,6 +170,11 @@ export class ResponseHandler {
   }
 
   public static sendResponse(message: string, result: any) {
-    return { result, message }
+    return {
+      error: false,
+      statusCode: HttpStatus.OK,
+      message,
+      data: result,
+    };
   }
 }

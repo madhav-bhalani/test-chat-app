@@ -24,6 +24,11 @@ enum DevicePlatform {
   mobile
 }
 
+enum MobileOS {
+  android
+  ios
+}
+
 model User {
   id                       Int       @id @default(autoincrement())
   roleId                   Int?
@@ -85,12 +90,12 @@ model Role {
 model DeviceInfo {
   id             Int            @id @default(autoincrement())
   userId         Int            
-  isLogin        Int            @default(0) 
+  isLogin        Boolean        @default(false) 
   devicePlatform DevicePlatform @default(web) 
   deviceToken    String?        
   deviceUniqueId String?        
   deviceModel    String?        
-  os             String?
+  os             MobileOS?
   sessionId      String         @unique 
   appVersion     String?        
   browserName    String?        

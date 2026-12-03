@@ -3,13 +3,16 @@ import {
   Catch,
   ArgumentsHost,
   HttpStatus,
-  HttpException
+  HttpException,
+  Logger,
 } from '@nestjs/common';
 import { HttpError } from '../utils/enums/errors.enum.js';
 
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
+  private readonly logger = new Logger(AllExceptionsFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse();
@@ -18,6 +21,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
       exception instanceof HttpException
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
+
+    if (!(exception instanceof HttpException)) {
+      const error =
+        exception instanceof Error ? exception : new Error(String(exception));
+      this.logger.error(
+        `${request.method} ${request.url} failed: ${error.message}`,
+        error.stack,
+      );
+    }
 
     if (response.headersSent) {
       return;

@@ -5,6 +5,10 @@ export enum Status {
 
 export enum DevicePlatform {
   WEB = 'web',
-  IOS = 'ios',
+  MOBILE = 'mobile'
+}
+
+export enum MobileOS {
   ANDROID = 'android',
+  IOS = 'ios',
 }

@@ -37,13 +37,17 @@ export class DeviceInfoRepository {
     return client.deviceInfo.findFirst(args);
   }
 
-  async findUnique(
-    args: Prisma.DeviceInfoFindUniqueArgs,
+  async findUnique<T extends Prisma.DeviceInfoFindUniqueArgs>(
+    args: T,
     tx?: Prisma.TransactionClient,
-  ) {
+  ): Promise<Prisma.DeviceInfoGetPayload<T> | null> {
     const client = tx ?? this.prisma.client;
 
-    return client.deviceInfo.findUnique(args);
+    const deviceInfo = await client.deviceInfo.findUnique(
+      args as Prisma.DeviceInfoFindUniqueArgs,
+    );
+
+    return deviceInfo as Prisma.DeviceInfoGetPayload<T> | null;
   }
 
   async create(

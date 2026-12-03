@@ -4,7 +4,7 @@ export enum HttpError {
   FOUND = 'Found',
   UNAUTHORIZED = 'Unauthorized',
   FORBIDDEN = 'Forbidden',
-  VALIDATION_ERROR = 'Validation Error',
+  VALIDATION_ERROR = 'Validation error',
   INTERNAL_SERVER_ERROR = 'Internal Server Error',
   GENERIC_ERROR = 'Generic Error',
 }

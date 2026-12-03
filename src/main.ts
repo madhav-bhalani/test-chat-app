@@ -2,9 +2,8 @@ import { ConsoleLogger, ValidationError, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { NestNodeApplication, NodeAdapter } from '@nestjs/platform-node';
-import { AppModule } from './app.module.js';
+import { AppModule, ObserveInstrument } from './app.module.js';
 import helmet from 'helmet';
-import cookieParser from 'cookie-parser';
 import { AllExceptionsFilter } from './libs/filters/all-exceptions.filter.js';
 import { ResponseHandler } from './libs/dtos/response.dto.js';
 
@@ -17,7 +16,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestNodeApplication>(
     AppModule,
     new NodeAdapter(),
-    { logger },
+    { logger, instrument: ObserveInstrument },
   );
 
   const configService = app.get(ConfigService);
@@ -26,7 +25,6 @@ async function bootstrap() {
 
   app.useBodyParser('json', { limit: '50mb' });
   app.useBodyParser('urlencoded', { limit: '50mb', extended: true });
-  app.use(cookieParser());
 
   app.enableCors({
     origin: allowedOrigins,
@@ -73,7 +71,7 @@ async function bootstrap() {
         };
 
         const firstError = extractError(errors[0]);
-        return ResponseHandler.sendBadRequest(firstError);
+        return ResponseHandler.sendValidationError(firstError);
       },
       stopAtFirstError: true,
     }),

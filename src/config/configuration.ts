@@ -1,9 +1,11 @@
 export default () => ({
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv: process.env.NODE_ENV,
 
-  port: Number.parseInt(process.env.PORT || '6090', 10),
+  port: process.env.PORT,
 
   serverApiKey: process.env.SERVER_API_KEY,
+
+  frontendUrl: process.env.FRONTEND_URL,
 
   database: {
     url: process.env.DATABASE_URL,
@@ -12,7 +14,7 @@ export default () => ({
   redis: {
     host: process.env.REDIS_HOST,
     port: process.env.REDIS_PORT,
-    password: process.env.REDIS_PASSWORD
+    password: process.env.REDIS_PASSWORD,
   },
 
   superAdminCredentials: {
@@ -34,11 +36,15 @@ export default () => ({
     issuer: process.env.JWT_ISSUER || 'auth-service',
     audience: process.env.JWT_AUDIENCE || 'api-service',
     accessSecret: process.env.JWT_ACCESS_SECRET_KEY,
-    accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
+    accessTokenExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN,
     refreshSecret: process.env.JWT_REFRESH_SECRET_KEY,
-    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '1d',
+    refreshTokenExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN,
     tempTokenSecret: process.env.JWT_TEMP_TOKEN_SECRET_KEY,
-    algorithm: process.env.JWT_ALGORITHM || 'HS256',
+    tempTokenExpiresIn: process.env.JWT_TEMP_TOKEN_EXPIRES_IN,
+    emailVerificationSecret: process.env.JWT_EMAIL_VERIFICATION_SECRET_KEY,
+    emailVerificationTokenExpiresIn:
+      process.env.JWT_EMAIL_VERIFICATION_TOKEN_EXPIRES_IN,
+    algorithm: process.env.JWT_ALGORITHM,
   },
 
   cors: {
