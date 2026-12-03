@@ -5,6 +5,10 @@ import { type MailSendResult } from '@nestjs/mail';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { ResponseHandler } from '../../../libs/dtos/response.dto.js';
 import {
+  EMAIL_VERIFICATION_TOKEN_EXPIRY_MS,
+  PASSWORD_RESET_TOKEN_EXPIRY_MS,
+} from '@test-chat-app/utils/constants.js';
+import {
   AccountIsInactive,
   EmailVerificationLinkSent,
   EmailVerificationSubject,
@@ -23,9 +27,6 @@ import { MailService } from '../../mail/mail.service.js';
 import { type LoginDto } from '../dtos/login.dto.js';
 import { AuthTokenService } from './auth-token.service.js';
 import { UserService, type UserWithRole } from '../../user/services/user.service.js';
-
-const EMAIL_VERIFICATION_TOKEN_EXPIRY_MS = 30 * 60 * 1000;
-const PASSWORD_RESET_TOKEN_EXPIRY_MS = 30 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
