@@ -20,8 +20,10 @@ import {
 } from '@test-chat-app/utils/string.constants.js';
 import { EmailVerificationTokenAuth } from '../decorators/email-verification-token-auth.decorator.js';
 import { RefreshTokenAuth } from '../decorators/refresh-token-auth.decorator.js';
+import { TempTokenAuth } from '../decorators/temp-token-auth.decorator.js';
 import { ForgotPasswordDto } from '../dtos/forgot-password.dto.js';
 import { LoginDto } from '../dtos/login.dto.js';
+import { RegisterDto } from '../dtos/register.dto.js';
 import { ResetPasswordDto } from '../dtos/reset-password.dto.js';
 import { VerifyEmailDto } from '../dtos/verify-email.dto.js';
 import {
@@ -29,6 +31,10 @@ import {
   type EmailVerificationTokenRequest,
 } from '../guards/email-verification-token-auth.guard.js';
 import { RefreshTokenAuthGuard } from '../guards/refresh-token-auth.guard.js';
+import {
+  TempTokenAuthGuard,
+  type TempTokenRequest,
+} from '../guards/temp-token-auth.guard.js';
 import { type AuthenticatedUser } from '../interfaces/authenticated-user.interface.js';
 import { AuthService } from '../services/auth.service.js';
 
@@ -41,6 +47,21 @@ export class AuthController {
   async getTempToken() {
     const result = await this.authService.getTempToken();
     return ResponseHandler.sendResponse(TempTokenGenerated, result);
+  }
+
+  @TempTokenAuth()
+  @UseGuards(TempTokenAuthGuard)
+  @Post('register')
+  @HttpCode(HttpStatus.OK)
+  async register(
+    @Body() registerDto: RegisterDto,
+    @Req() request: TempTokenRequest,
+  ) {
+    const result = await this.authService.register(
+      request.tempToken!.signupSessionId,
+      registerDto,
+    );
+    return ResponseHandler.sendResponse(EmailVerificationLinkSent, result);
   }
 
   @Public()

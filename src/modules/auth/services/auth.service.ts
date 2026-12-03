@@ -25,6 +25,7 @@ import {
 import { AuthProvider } from '../../../generated/prisma/client.js';
 import { MailService } from '../../mail/mail.service.js';
 import { type LoginDto } from '../dtos/login.dto.js';
+import { type RegisterDto } from '../dtos/register.dto.js';
 import { AuthTokenService } from './auth-token.service.js';
 import { UserService, type UserWithRole } from '../../user/services/user.service.js';
 
@@ -45,6 +46,39 @@ export class AuthService {
     );
 
     return { tempToken };
+  }
+
+  async register(signupSessionId: string, registerDto: RegisterDto) {
+    const roleId = await this.userService.prepareSignup(
+      signupSessionId,
+      registerDto.username,
+      registerDto.email,
+    );
+
+    const passwordHash = await this.passwordHasher.hash(registerDto.password);
+    const { verificationToken, url } = this.generateEmailVerificationLink();
+    const emailVerificationTokenHash = this.hashOpaqueToken(verificationToken);
+    const emailVerificationTokenExpiry = new Date(
+      Date.now() + EMAIL_VERIFICATION_TOKEN_EXPIRY_MS,
+    );
+
+    const createdUser = await this.userService.createRegisteredUser({
+      signupSessionId,
+      username: registerDto.username,
+      email: registerDto.email,
+      passwordHash,
+      roleId,
+      emailVerificationToken: emailVerificationTokenHash,
+      emailVerificationTokenExpiry,
+    });
+
+    await this.sendEmailVerificationLink(createdUser.email, url);
+    const emailVerificationToken =
+      await this.authTokenService.generateEmailVerificationToken(
+        createdUser.id,
+      );
+
+    return { emailVerificationToken };
   }
 
   generateEmailVerificationLink() {

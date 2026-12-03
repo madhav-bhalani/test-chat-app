@@ -9,6 +9,9 @@ export const TempTokenGenerated = 'Temporary token generated successfully.';
 export const RandomUsernameGenerated = 'Random username generated successfully.';
 export const UnableToGenerateRandomUsername =
   'Unable to generate a random username. Please try again.';
+export const UsernameAlreadyExists = 'Username is already taken.';
+export const EmailAlreadyExists = 'An account with this email already exists.';
+export const DefaultRoleNotFound = 'Default user role not found.';
 export const EmailVerificationTokenRequired =
   'Email verification token is required.';
 export const EmailVerificationTokenExpired =

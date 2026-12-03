@@ -9,19 +9,27 @@ import {
   uniqueNamesGenerator,
 } from 'unique-names-generator';
 import {
+  AuthProvider,
   type DeviceInfo,
   Prisma,
   type User,
 } from '../../../generated/prisma/client.js';
 import { PrismaService } from '@test-chat-app/prisma/prisma.service.js';
 import { DeviceInfoRepository } from '../repositories/device-info.repository.js';
+import { RoleRepository } from '../repositories/role.repository.js';
 import { UserRepository } from '../repositories/user.repository.js';
 import {
   DevicePlatform,
   MobileOS,
 } from '@test-chat-app/utils/enums/common.enum.js';
+import { DefaultRole } from '@test-chat-app/utils/enums/role.enum.js';
 import { RedisService } from '../../redis/redis.service.js';
-import { UnableToGenerateRandomUsername } from '@test-chat-app/utils/string.constants.js';
+import {
+  DefaultRoleNotFound,
+  EmailAlreadyExists,
+  UnableToGenerateRandomUsername,
+  UsernameAlreadyExists,
+} from '@test-chat-app/utils/string.constants.js';
 
 const USERNAME_RESERVATION_TTL_SECONDS = 15 * 60;
 const MAX_USERNAME_GENERATION_ATTEMPTS = 20;
@@ -52,11 +60,22 @@ export interface CreateDeviceSessionParams {
 
 export type EmailVerificationTokenStatus = 'valid' | 'invalid' | 'expired';
 
+export interface CreateRegisteredUserParams {
+  signupSessionId: string;
+  username: string;
+  email: string;
+  passwordHash: string;
+  roleId: number;
+  emailVerificationToken: string;
+  emailVerificationTokenExpiry: Date;
+}
+
 @Injectable()
 export class UserService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly userRepository: UserRepository,
+    private readonly roleRepository: RoleRepository,
     private readonly deviceInfoRepository: DeviceInfoRepository,
     private readonly redisService: RedisService,
   ) {}
@@ -115,6 +134,86 @@ export class UserService {
     }
 
     return ResponseHandler.sendInternalServerError(UnableToGenerateRandomUsername);
+  }
+
+  async prepareSignup(
+    signupSessionId: string,
+    username: string,
+    email: string,
+  ): Promise<number> {
+    const reservedSessionId = await this.redisService.client.get(
+      this.usernameReservationKey(username),
+    );
+
+    if (reservedSessionId !== signupSessionId) {
+      return ResponseHandler.sendBadRequest(UsernameAlreadyExists);
+    }
+
+    const existingEmail = await this.findUserByEmail(email);
+    if (existingEmail) {
+      return ResponseHandler.sendBadRequest(EmailAlreadyExists);
+    }
+
+    const defaultRole = await this.roleRepository.findUnique({
+      where: { slug: DefaultRole.USER },
+      select: { id: true, isActive: true },
+    });
+
+    if (!defaultRole || !defaultRole.isActive) {
+      return ResponseHandler.sendInternalServerError(DefaultRoleNotFound);
+    }
+
+    return defaultRole.id;
+  }
+
+  async createRegisteredUser(
+    params: CreateRegisteredUserParams,
+  ): Promise<{ id: number; email: string }> {
+    try {
+      const user = await this.userRepository.create({
+        data: {
+          username: params.username,
+          email: params.email,
+          password: params.passwordHash,
+          roleId: params.roleId,
+          authProvider: AuthProvider.manual,
+          isActive: false,
+          isEmailVerified: false,
+          emailVerificationToken: params.emailVerificationToken,
+          emailVerificationTokenExpiry: params.emailVerificationTokenExpiry,
+        },
+        select: {
+          id: true,
+          email: true,
+        },
+      });
+
+      await this.releaseUsernameReservation(
+        params.username,
+        params.signupSessionId,
+      );
+
+      return user;
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const metaText = JSON.stringify(error.meta ?? '');
+
+        if (metaText.includes('username')) {
+          await this.releaseUsernameReservation(
+            params.username,
+            params.signupSessionId,
+          );
+          return ResponseHandler.sendBadRequest(UsernameAlreadyExists);
+        }
+
+        return ResponseHandler.sendBadRequest(EmailAlreadyExists);
+      }
+
+      throw error;
+    }
   }
 
   async findUserByUsername(username: string): Promise<User | null> {
@@ -337,14 +436,20 @@ export class UserService {
     await this.redisService.client.eval(
       `
         if redis.call('GET', KEYS[1]) == ARGV[1] then
-          return redis.call('DEL', KEYS[1])
+          redis.call('DEL', KEYS[1])
         end
 
-        return 0
+        if redis.call('GET', KEYS[2]) == ARGV[2] then
+          redis.call('DEL', KEYS[2])
+        end
+
+        return 1
       `,
-      1,
+      2,
       this.usernameReservationKey(username),
+      this.sessionReservationKey(signupSessionId),
       signupSessionId,
+      username,
     );
   }
 
