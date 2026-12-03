@@ -11,9 +11,18 @@ import {
 import { CurrentUser } from '../../../libs/decorators/current-user.decorator.js';
 import { Public } from '../../../libs/decorators/public.decorator.js';
 import { ResponseHandler } from '../../../libs/dtos/response.dto.js';
+import {
+  AccessTokenRefreshedSuccessfully,
+  EmailVerificationLinkSent,
+  ForgotPasswordLinkSent,
+  PasswordResetSuccessfully,
+  TempTokenGenerated,
+} from '@test-chat-app/utils/string.constants.js';
 import { EmailVerificationTokenAuth } from '../decorators/email-verification-token-auth.decorator.js';
 import { RefreshTokenAuth } from '../decorators/refresh-token-auth.decorator.js';
+import { ForgotPasswordDto } from '../dtos/forgot-password.dto.js';
 import { LoginDto } from '../dtos/login.dto.js';
+import { ResetPasswordDto } from '../dtos/reset-password.dto.js';
 import { VerifyEmailDto } from '../dtos/verify-email.dto.js';
 import {
   EmailVerificationTokenAuthGuard,
@@ -30,8 +39,8 @@ export class AuthController {
   @Public()
   @Get('temp-token')
   async getTempToken() {
-    const { message, result } = await this.authService.getTempToken();
-    return ResponseHandler.sendResponse(message, result);
+    const result = await this.authService.getTempToken();
+    return ResponseHandler.sendResponse(TempTokenGenerated, result);
   }
 
   @Public()
@@ -49,12 +58,11 @@ export class AuthController {
   async resendEmailVerificationLink(
     @Req() request: EmailVerificationTokenRequest,
   ) {
-    const { message, result } =
-      await this.authService.resendEmailVerificationLink(
-        request.emailVerificationToken!.userId,
-      );
+    await this.authService.resendEmailVerificationLink(
+      request.emailVerificationToken!.userId,
+    );
 
-    return ResponseHandler.sendResponse(message, result);
+    return ResponseHandler.sendResponse(EmailVerificationLinkSent, null);
   }
 
   @EmailVerificationTokenAuth()
@@ -78,10 +86,32 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   async refreshAccessToken(@CurrentUser() user: AuthenticatedUser) {
-    const { message, result } = await this.authService.refreshAccessToken(
+    const result = await this.authService.refreshAccessToken(
       user.userId,
       user.sessionId,
     );
-    return ResponseHandler.sendResponse(message, result);
+    return ResponseHandler.sendResponse(
+      AccessTokenRefreshedSuccessfully,
+      result,
+    );
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
+    await this.authService.forgotPassword(forgotPasswordDto.email);
+    return ResponseHandler.sendResponse(ForgotPasswordLinkSent, null);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  async resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
+    await this.authService.resetPassword(
+      resetPasswordDto.resetPasswordToken,
+      resetPasswordDto.newPassword,
+    );
+    return ResponseHandler.sendResponse(PasswordResetSuccessfully, null);
   }
 }

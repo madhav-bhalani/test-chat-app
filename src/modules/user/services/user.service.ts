@@ -13,6 +13,7 @@ import {
   Prisma,
   type User,
 } from '../../../generated/prisma/client.js';
+import { PrismaService } from '@test-chat-app/prisma/prisma.service.js';
 import { DeviceInfoRepository } from '../repositories/device-info.repository.js';
 import { UserRepository } from '../repositories/user.repository.js';
 import {
@@ -54,6 +55,7 @@ export type EmailVerificationTokenStatus = 'valid' | 'invalid' | 'expired';
 @Injectable()
 export class UserService {
   constructor(
+    private readonly prisma: PrismaService,
     private readonly userRepository: UserRepository,
     private readonly deviceInfoRepository: DeviceInfoRepository,
     private readonly redisService: RedisService,
@@ -196,6 +198,86 @@ export class UserService {
         emailVerificationToken: null,
         emailVerificationTokenExpiry: null,
       },
+    });
+  }
+
+  async setPasswordResetToken(
+    userId: number,
+    passwordResetToken: string,
+    passwordResetTokenExpiry: Date,
+  ): Promise<void> {
+    await this.userRepository.update({
+      where: { id: userId },
+      data: {
+        passwordResetToken,
+        passwordResetTokenExpiry,
+      },
+    });
+  }
+
+  async findUserByPasswordResetToken(
+    passwordResetToken: string,
+  ): Promise<Pick<
+    User,
+    | 'id'
+    | 'passwordResetToken'
+    | 'passwordResetTokenExpiry'
+    | 'isActive'
+    | 'isEmailVerified'
+    | 'authProvider'
+  > | null> {
+    return this.userRepository.findOne({
+      where: { passwordResetToken },
+      select: {
+        id: true,
+        passwordResetToken: true,
+        passwordResetTokenExpiry: true,
+        isActive: true,
+        isEmailVerified: true,
+        authProvider: true,
+      },
+    });
+  }
+
+  async resetPasswordAndRevokeSessions(
+    userId: number,
+    tokenHash: string,
+    passwordHash: string,
+  ): Promise<boolean> {
+    return this.prisma.client.$transaction(async (tx) => {
+      const updatedUsers = await this.userRepository.updateMany(
+        {
+          where: {
+            id: userId,
+            passwordResetToken: tokenHash,
+          },
+          data: {
+            password: passwordHash,
+            passwordResetToken: null,
+            passwordResetTokenExpiry: null,
+          },
+        },
+        tx,
+      );
+
+      if (updatedUsers.count === 0) {
+        return false;
+      }
+
+      await this.deviceInfoRepository.updateMany(
+        {
+          where: {
+            userId,
+            isLogin: true,
+          },
+          data: {
+            isLogin: false,
+          },
+        },
+        tx,
+      );
+
+      return true;
     });
   }
 

@@ -23,6 +23,12 @@ export const EmailAlreadyVerified = 'Email is already verified.';
 export const LoginSuccessful = 'Login successful.';
 export const AccessTokenRefreshedSuccessfully =
   'Access token refreshed successfully.';
+export const PasswordResetSubject = 'Reset your password';
+export const ForgotPasswordLinkSent =
+  'A forgot password link will be sent to your email if an account exists.';
+export const PasswordResetSuccessfully = 'Password reset successfully.';
+export const InvalidPasswordResetToken = 'Invalid password reset token.';
+export const PasswordResetTokenExpired = 'Password reset token has expired.';
 export const InvalidEmailOrPassword = 'Invalid email or password.';
 export const AccountIsInactive = 'This account is inactive.';
 export const AccessTokenRequired = 'Access token is required.';

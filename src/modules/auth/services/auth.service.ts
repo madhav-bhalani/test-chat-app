@@ -5,7 +5,6 @@ import { type MailSendResult } from '@nestjs/mail';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { ResponseHandler } from '../../../libs/dtos/response.dto.js';
 import {
-  AccessTokenRefreshedSuccessfully,
   AccountIsInactive,
   EmailVerificationLinkSent,
   EmailVerificationSubject,
@@ -14,52 +13,19 @@ import {
   EmailVerifiedSuccessfully,
   InvalidEmailVerificationToken,
   InvalidEmailOrPassword,
+  InvalidPasswordResetToken,
   LoginSuccessful,
-  TempTokenGenerated,
+  PasswordResetSubject,
+  PasswordResetTokenExpired,
 } from '@test-chat-app/utils/string.constants.js';
+import { AuthProvider } from '../../../generated/prisma/client.js';
 import { MailService } from '../../mail/mail.service.js';
 import { type LoginDto } from '../dtos/login.dto.js';
-import { AuthTokenService, type AuthTokens } from './auth-token.service.js';
+import { AuthTokenService } from './auth-token.service.js';
 import { UserService, type UserWithRole } from '../../user/services/user.service.js';
 
-export interface EmailVerificationLink {
-  verificationToken: string;
-  url: string;
-}
-
-type SanitizedUser = Omit<
-  UserWithRole,
-  | 'password'
-  | 'passwordResetToken'
-  | 'passwordResetTokenExpiry'
-  | 'emailVerificationToken'
-  | 'emailVerificationTokenExpiry'
->;
-
-export type LoginResult =
-  | {
-      message: typeof EmailVerificationLinkSent;
-      result: { emailVerificationToken: string };
-    }
-  | {
-      message: typeof LoginSuccessful;
-      result: { user: SanitizedUser } & AuthTokens;
-    };
-
-export interface TempTokenResult {
-  message: typeof TempTokenGenerated;
-  result: { tempToken: string };
-}
-
-export interface EmailVerificationResult {
-  message:
-    | typeof EmailVerificationLinkSent
-    | typeof EmailVerifiedSuccessfully
-    | typeof EmailAlreadyVerified;
-  result: null;
-}
-
 const EMAIL_VERIFICATION_TOKEN_EXPIRY_MS = 30 * 60 * 1000;
+const PASSWORD_RESET_TOKEN_EXPIRY_MS = 30 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -71,25 +37,21 @@ export class AuthService {
     private readonly authTokenService: AuthTokenService,
   ) {}
 
-  async getTempToken(): Promise<TempTokenResult> {
+  async getTempToken() {
     const signupSessionId = randomUUID();
     const tempToken = await this.authTokenService.generateTempToken(
       signupSessionId,
     );
 
-    return {
-      message: TempTokenGenerated,
-      result: { tempToken },
-    };
+    return { tempToken };
   }
 
-  generateEmailVerificationLink(): EmailVerificationLink {
-    const frontendUrl = this.configService.getOrThrow<string>('frontendUrl');
+  generateEmailVerificationLink() {
     const verificationToken = randomBytes(32).toString('base64url');
 
     return {
       verificationToken,
-      url: `${frontendUrl.replace(/\/+$/, '')}/${encodeURIComponent(verificationToken)}`,
+      url: this.buildFrontendUrl(undefined, verificationToken),
     };
   }
 
@@ -105,9 +67,7 @@ export class AuthService {
     });
   }
 
-  async resendEmailVerificationLink(
-    userId: number,
-  ): Promise<EmailVerificationResult> {
+  async resendEmailVerificationLink(userId: number): Promise<void> {
     const user = await this.userService.findUserById(userId);
 
     if (user === null || user.isEmailVerified) {
@@ -115,17 +75,9 @@ export class AuthService {
     }
 
     await this.resetEmailVerificationToken(user.id, user.email);
-
-    return {
-      message: EmailVerificationLinkSent,
-      result: null,
-    };
   }
 
-  async verifyEmail(
-    userId: number,
-    emailVerificationToken: string,
-  ): Promise<EmailVerificationResult> {
+  async verifyEmail(userId: number, emailVerificationToken: string) {
     const user = await this.userService.findUserById(userId);
 
     if (user?.isEmailVerified) {
@@ -158,7 +110,7 @@ export class AuthService {
     };
   }
 
-  async login(loginDto: LoginDto): Promise<LoginResult> {
+  async login(loginDto: LoginDto) {
     const user = await this.userService.findUserByEmailWithRole(loginDto.email);
     const passwordMatches = await this.passwordHasher.verify(
       loginDto.password,
@@ -208,22 +160,79 @@ export class AuthService {
     };
   }
 
-  async refreshAccessToken(
-    userId: number,
-    sessionId: string,
-  ): Promise<{ message: string; result: { accessToken: string } }> {
+  async refreshAccessToken(userId: number, sessionId: string) {
     const accessToken = await this.authTokenService.issueAccessToken(
       userId,
       sessionId,
     );
 
-    return {
-      message: AccessTokenRefreshedSuccessfully,
-      result: { accessToken },
-    };
+    return { accessToken };
   }
 
-  private sanitizeUser(user: UserWithRole): SanitizedUser {
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.userService.findUserByEmail(email);
+
+    if (
+      user !== null &&
+      user.isActive &&
+      user.isEmailVerified &&
+      user.authProvider === AuthProvider.manual
+    ) {
+      const { token, tokenHash } = this.createOpaqueToken();
+      const url = this.buildFrontendUrl('reset-password', token);
+      const passwordResetTokenExpiry = new Date(
+        Date.now() + PASSWORD_RESET_TOKEN_EXPIRY_MS,
+      );
+
+      await this.userService.setPasswordResetToken(
+        user.id,
+        tokenHash,
+        passwordResetTokenExpiry,
+      );
+      await this.mailService.send({
+        to: user.email,
+        subject: PasswordResetSubject,
+        template: 'reset-password',
+        context: { url },
+      });
+    }
+  }
+
+  async resetPassword(
+    resetPasswordToken: string,
+    newPassword: string,
+  ): Promise<void> {
+    const tokenHash = this.hashOpaqueToken(resetPasswordToken);
+    const user = await this.userService.findUserByPasswordResetToken(tokenHash);
+
+    if (
+      user === null ||
+      user.passwordResetTokenExpiry === null ||
+      !user.isActive ||
+      !user.isEmailVerified ||
+      user.authProvider !== AuthProvider.manual
+    ) {
+      ResponseHandler.sendUnAuthorised(InvalidPasswordResetToken);
+    }
+
+    if (user.passwordResetTokenExpiry <= new Date()) {
+      ResponseHandler.sendUnAuthorised(PasswordResetTokenExpired);
+    }
+
+    const passwordHash = await this.passwordHasher.hash(newPassword);
+    const resetCompleted =
+      await this.userService.resetPasswordAndRevokeSessions(
+        user.id,
+        tokenHash,
+        passwordHash,
+      );
+
+    if (!resetCompleted) {
+      ResponseHandler.sendUnAuthorised(InvalidPasswordResetToken);
+    }
+  }
+
+  private sanitizeUser(user: UserWithRole) {
     const {
       password,
       passwordResetToken,
@@ -241,9 +250,7 @@ export class AuthService {
     email: string,
   ): Promise<void> {
     const { verificationToken, url } = this.generateEmailVerificationLink();
-    const emailVerificationToken = createHash('sha256')
-      .update(verificationToken)
-      .digest('hex');
+    const emailVerificationToken = this.hashOpaqueToken(verificationToken);
     const emailVerificationTokenExpiry = new Date(
       Date.now() + EMAIL_VERIFICATION_TOKEN_EXPIRY_MS,
     );
@@ -254,5 +261,27 @@ export class AuthService {
       emailVerificationTokenExpiry,
     );
     await this.sendEmailVerificationLink(email, url);
+  }
+
+  private createOpaqueToken(): { token: string; tokenHash: string } {
+    const token = randomBytes(32).toString('base64url');
+    return {
+      token,
+      tokenHash: this.hashOpaqueToken(token),
+    };
+  }
+
+  private hashOpaqueToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  private buildFrontendUrl(pathSegment: string | undefined, token: string): string {
+    const frontendUrl = this.configService.getOrThrow<string>('frontendUrl');
+    const baseUrl = frontendUrl.replace(/\/+$/, '');
+    const encodedToken = encodeURIComponent(token);
+
+    return pathSegment
+      ? `${baseUrl}/${pathSegment}/${encodedToken}`
+      : `${baseUrl}/${encodedToken}`;
   }
 }
