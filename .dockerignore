@@ -1,0 +1,31 @@
+# Dependencies and generated output are recreated during the image build.
+node_modules
+dist
+build
+coverage
+.nyc_output
+src/generated
+
+# Secrets and local-only configuration must never be sent to Docker.
+.env
+.env.*
+!.env.example
+
+# Source-control, editor, and local runtime files.
+.git
+.github
+.agents
+.codex
+.idea
+.vscode
+.DS_Store
+*.log
+logs
+pids
+*.pid
+*.tsbuildinfo
+
+# Tests are not needed to build or run the production image.
+test
+src/**/*.spec.ts
+vitest.config*.ts

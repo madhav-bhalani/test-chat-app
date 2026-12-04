@@ -1,0 +1,63 @@
+name: test-chat-app
+
+services:
+  test_chat_app_db:
+    image: postgres:17-bookworm
+    container_name: test-chat-app-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB_NAME}
+      POSTGRES_USER: ${POSTGRES_DB_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_DB_PASSWORD}
+      POSTGRES_DB_PORT: ${POSTGRES_DB_PORT}
+    command: ["postgres", "-p", "${POSTGRES_DB_PORT}"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB -p $$POSTGRES_DB_PORT"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  test_chat_app_redis:
+    image: redis:7-alpine
+    container_name: test-chat-app-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PORT: ${REDIS_PORT}
+    command: ["redis-server", "--appendonly", "yes", "--port", "${REDIS_PORT}", "--requirepass", "${REDIS_PASSWORD}"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -p $$REDIS_PORT -a \"$$REDIS_PASSWORD\" ping | grep PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    ports:
+      - "${REDIS_PORT}:${REDIS_PORT}"
+    volumes:
+      - redis_data:/data
+
+  app:
+    image: test-chat-app
+    build:
+      context: .
+    env_file:
+      - .env
+    depends_on:
+      test_chat_app_db:
+        condition: service_healthy
+      test_chat_app_redis:
+        condition: service_healthy
+    ports:
+      - ${PORT}:${PORT}
+    volumes:
+      - .:/app
+      - app_node_modules:/app/node_modules
+    command: ["sh", "-c", "pnpm prisma generate && pnpm run start:dev:docker"]
+
+volumes:
+  app_node_modules:
+  postgres_data:
+  redis_data:
